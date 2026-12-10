@@ -1,0 +1,3 @@
+# the built site and the build's logs and archive: the site goes out as a release, never into git
+/static-site/
+/build-logs/

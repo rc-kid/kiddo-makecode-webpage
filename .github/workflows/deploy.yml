@@ -1,0 +1,51 @@
+# Publishes the kidDo MakeCode Arcade editor on GitHub Pages from a release: the site is the release's
+# static-site.tar.gz (made by publish-static-site.sh), so none of it is in git.
+#
+# Runs when a release is published, or by hand (Actions > Deploy the editor > Run workflow) to publish an older release
+# again (rollback) or the latest one.
+name: Deploy the editor
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to publish (empty: the latest release)"
+        required: false
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# one deployment at a time, and don't cancel one that has started
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Download the site from the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          gh release download ${TAG:+"$TAG"} --repo "$GITHUB_REPOSITORY" --pattern static-site.tar.gz --output site.tar.gz
+          mkdir site
+          tar -xzf site.tar.gz -C site
+          du -sh site
+
+      - name: Package it for Pages
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
